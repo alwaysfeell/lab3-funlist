@@ -39,8 +39,7 @@ public final class Empty extends FunList {
     /**
      * Порожній список не має голови.
      *
-     * @return не повертає значення
-     * @throws NoSuchElementException завжди
+     * @throws NoSuchElementException завжди, оскільки список порожній
      */
     @Override
     public int head() {
@@ -50,8 +49,7 @@ public final class Empty extends FunList {
     /**
      * Порожній список не має хвоста.
      *
-     * @return не повертає значення
-     * @throws NoSuchElementException завжди
+     * @throws NoSuchElementException завжди, оскільки список порожній
      */
     @Override
     public FunList tail() {

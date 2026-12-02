@@ -7,6 +7,11 @@ package ua.edu.sumdu.reengineering.lab3;
  * ({@link Cons}), де хвіст знову є {@code FunList}. Після створення список
  * не змінюється: усі операції, що «змінюють» список, повертають новий об'єкт.
  *
+ * <p>Обмеження: операції {@link #append(FunList)}, {@link #insertInOrder(int)},
+ * {@link #sort()} і {@link #toString()} реалізовані рекурсивно, тому на дуже
+ * довгих списках (десятки тисяч елементів) вони можуть завершитися
+ * {@link StackOverflowError}.
+ *
  * @author Косілов Владислав
  * @since 2026
  */

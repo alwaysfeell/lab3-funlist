@@ -118,3 +118,133 @@ What I changed after manual review:
   (`@return сам список other` у Javadoc `Empty.append`).
 - Назви тестів змістовні й не дублюють ручні тести (ручні перевіряли `append` двох
   непорожніх списків і `null`, агент — випадки з `Empty`, `insertInOrder` і `sort`).
+
+## 3. Documentation Agent
+
+Prompt:
+```
+Працюй як Documentation Agent.
+
+Перевір Javadoc у @src/main/java та README.md.
+
+Можна змінювати лише:
+- Javadoc-коментарі;
+- README.md.
+
+Не змінюй логіку Java-коду і сигнатури методів.
+
+Для кожного public API перевір:
+- призначення;
+- параметри;
+- return;
+- винятки;
+- immutability / side effects, якщо це важливо.
+
+Не документуй очевидне на кшталт "getter returns value".
+Після змін запусти `mvn javadoc:javadoc`.
+Якщо генерація має warnings або errors — виправ документацію.
+```
+
+Дії агента: спершу запустив `mvn javadoc:javadoc` (BUILD SUCCESS, без warnings), прочитав
+`FunList.java`, `Cons.java`, `Empty.java`, `README.md` і, згідно з правилом `GEMINI.md`, перед
+редагуванням описав план. Кожну зміну застосовано окремо через «Allow once» після перегляду diff.
+
+Зміни агента, які я прийняв:
+- `Empty.head()` і `Empty.tail()` — прибрано `@return не повертає значення` (метод завжди кидає
+  виняток і нічого не повертає), `@throws` уточнено: «завжди, оскільки список порожній».
+  Перед підтвердженням перевірив, що без `@return` javadoc не видає попередження.
+- `README.md` — переписано: опис архітектури на sealed-класах, сигнатури public-методів з
+  винятками, розділ про незмінюваність і повний приклад програми з `main`.
+- Javadoc `FunList` і `Cons` агент залишив без змін: контракт (параметри, return, винятки,
+  відсутність побічних ефектів) уже був описаний.
+
+Після змін агент виконав `mvn javadoc:javadoc test`: Javadoc без warnings, 10 з 10 тестів пройшли.
+
+What I changed after manual review:
+- У README агент залишив шлях `target/site/apidocs/index.html`, хоча сам щойно запускав
+  javadoc: maven-javadoc-plugin 3.12.0 генерує документацію в `target/reports/apidocs`.
+  Шлях виправлено. Агент записав твердження, не звіривши його з фактичним результатом команди.
+- У README не було обов'язкового розділу «AI-assisted workflow» і попередження, що AI-код
+  перевіряється тестами та студентом (вимога п. 14 умови) — дописав.
+- У прикладі README прибрав зайвий `import ua.edu.sumdu.reengineering.lab3.Empty;` —
+  клас `Empty` у прикладі не використовується.
+- Агент не задокументував обмеження рекурсивної реалізації, хоча за рішенням щодо
+  зауваження №1 ролі 1 його треба було описати. Дописав абзац «Обмеження» в Javadoc класу
+  `FunList` і розділ «Обмеження» в README.
+- Відкрив `target/reports/apidocs/index.html` і переглянув сторінки `FunList`, `Cons`, `Empty`:
+  опис, параметри, return і винятки відповідають фактичній поведінці коду.
+
+Результат: `mvn javadoc:javadoc` — BUILD SUCCESS, без warnings і errors; `mvn clean test` — 10/10.
+
+## 4. Verification Agent
+
+Prompt:
+```
+Працюй як Verification Agent.
+
+Не змінюй файли без окремого дозволу.
+
+Виконай:
+1. `mvn clean test`
+2. `mvn javadoc:javadoc`
+3. перевір структуру проєкту;
+4. перевір, що в Git не потрапили target/, .env, ключі або секрети.
+
+Поверни короткий verification report:
+- build;
+- tests;
+- javadoc;
+- repository hygiene;
+- unresolved issues.
+
+Не оголошуй роботу коректною, якщо хоча б одна команда завершилась з помилкою.
+```
+
+Хід перевірки: агент спершу запустив усі команди одним рядком
+`mvn clean test && mvn javadoc:javadoc && git status`, але Windows PowerShell 5.1, який
+використовує Gemini CLI, не підтримує оператор `&&` («The token '&&' is not a valid statement
+separator in this version»), і жодна команда не виконалась. Агент не приховав збій і
+перезапустив команди по одній: `mvn clean test`, `mvn javadoc:javadoc`, `git status`,
+`git diff`, `git ls-files --others --exclude-standard`, а також пошук файлів
+`**/*.{env,key,pem,secret,p12,jks}` і `.env` (нічого не знайдено). Усі команди лише читали
+стан проєкту; змін файлів агент не пропонував.
+
+Verification Report (відповідь агента):
+
+- **Build:** `mvn clean test` completed successfully (BUILD SUCCESS).
+- **Tests:** 10 tests run, 0 failures, 0 errors, 0 skipped (`FunListTest` passed).
+- **Javadoc:** `mvn javadoc:javadoc` completed successfully (BUILD SUCCESS) with zero warnings or errors.
+- **Repository Hygiene:**
+  - Project structure is correct and adheres to Maven conventions.
+  - `target/` and `.idea/` are properly excluded in `.gitignore`.
+  - No `.env`, API keys, certificates, or secret files are present or tracked in Git.
+- **Unresolved Issues:**
+  - Recursive implementation limit: very large lists (tens of thousands of elements) may cause
+    `StackOverflowError` (documented in Javadoc and README).
+
+Мій висновок: звіт відповідає фактичному стану. Незакомічені на момент перевірки зміни
+(`AI_LOG.md`, `README.md`, `Empty.java`, `FunList.java`) — результат ролі 3 і ручного review;
+їх зафіксовано комітом `FINAL` після перевірки. Фінальні `mvn clean test` і `mvn javadoc:javadoc`
+я виконав ще раз самостійно, без агента.
+
+## Final reflection
+
+1. **Яку корисну помилку або edge case знайшов AI?**
+   Переповнення стеку на довгих списках. Мої тести використовували списки з 1–5 елементів
+   і цього ніколи б не виявили; після зауваження я перевірив його вручну на 50 000 елементах.
+
+2. **Де AI запропонував сумнівну або зайву зміну?**
+   Додати `readResolve()` у `Empty`, щоб захистити Singleton від десеріалізації. Клас не
+   реалізує `Serializable`, тож метод ніколи не викликатиметься: агент виправляв проблему,
+   якої в коді немає, а є лише в гіпотетичному «майбутньому».
+
+3. **Яку зміну я відхилив і чому?**
+   `readResolve()`: це мертвий код, який не змінює поведінку і не перевіряється жодним тестом;
+   `GEMINI.md` вимагає невеликих обґрунтованих змін. Також не став переписувати рекурсію на
+   ітерацію (зауваження №1): рекурсивну модель вимагає умова, тому обмеження лише задокументовано.
+
+4. **Чому зелені тести не є абсолютним доказом коректності?**
+   Тести перевіряють лише вибрані приклади, а не всі можливі входи. Усі 10 тестів зелені,
+   але код падає на списку з 50 000 елементів. Тест може помилятися так само, як код
+   (особливо якщо його написав той самий AI, що й код), а тест, «підігнаний» під
+   реалізацію, підтверджує поточну поведінку, а не вимоги.
